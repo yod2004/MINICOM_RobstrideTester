@@ -85,7 +85,7 @@ static void MX_USART1_UART_Init(void);
 static void FDCAN_Config(void){
 	FDCAN_FilterTypeDef sFilterConfig;
 
-	sFilterConfig.IdType = FDCAN_STANDARD_ID;
+	sFilterConfig.IdType = FDCAN_EXTENDED_ID;
 	sFilterConfig.FilterIndex = 0;
 	sFilterConfig.FilterType = FDCAN_FILTER_MASK;
 	sFilterConfig.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
@@ -95,7 +95,7 @@ static void FDCAN_Config(void){
 		Error_Handler();
 	}
     /* Configure global filter to reject all non-matching frames */
-    if(HAL_FDCAN_ConfigGlobalFilter(&hfdcan1, FDCAN_REJECT, FDCAN_REJECT, FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) != HAL_OK){
+    if(HAL_FDCAN_ConfigGlobalFilter(&hfdcan1, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) != HAL_OK){
         Error_Handler();
     }
 	if(HAL_FDCAN_Start(&hfdcan1) != HAL_OK){
@@ -105,7 +105,7 @@ static void FDCAN_Config(void){
 		Error_Handler();
 	}
 	TxHeader.Identifier = 0x123;
-	TxHeader.IdType = FDCAN_STANDARD_ID;
+	TxHeader.IdType = FDCAN_EXTENDED_ID;
 	TxHeader.TxFrameType = FDCAN_DATA_FRAME;
 	TxHeader.DataLength = FDCAN_DLC_BYTES_8;
 	TxHeader.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
