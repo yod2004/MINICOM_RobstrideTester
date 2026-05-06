@@ -22,11 +22,16 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "stdbool.h"
+#include <stdlib.h>
+#include "math.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
-
+typedef union {
+    float f_val;
+    uint8_t bytes[4];
+} FloatConverter;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -47,6 +52,8 @@ I2C_HandleTypeDef hi2c1;
 
 SPI_HandleTypeDef hspi1;
 
+TIM_HandleTypeDef htim16;
+
 UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
 
@@ -56,8 +63,8 @@ UART_HandleTypeDef huart2;
 uint8_t RxChar;
 char RxBuffer[32];
 int RxIndex=0;
-bool CanTxFlag = false;
-bool CanRxFlag = false;
+volatile bool CanTxFlag = false;
+volatile bool CanRxFlag = false;
 uint32_t CanTxIde;
 uint32_t CanTxId;
 uint32_t CanTxDlc;
@@ -67,10 +74,28 @@ uint32_t CanRxDlc;
 
 /*can*/
 FDCAN_TxHeaderTypeDef TxHeader;
-uint8_t CanTxData[8] = {0,1,2,3,4,5,6,7};
+uint8_t CanTxData[8] = {0};
 uint32_t id;
 uint8_t CanRxData[8];
 FDCAN_RxHeaderTypeDef RxHeader;
+
+/*Motor*/
+int MotorId = 127;//0x7F
+float TargetTorque = 0;
+float Angle = 0;
+float Velocity = 0;
+float Torque = 0;
+float Temp = 0;
+
+/*PC*/
+char tx_buffer[256];
+
+/*その他*/
+volatile bool state = false;
+volatile int Timer_ms = 0;
+float Freq = 4;
+int McuId = 127;
+int Hz = 1000;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -81,6 +106,7 @@ static void MX_I2C1_Init(void);
 static void MX_SPI1_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_USART1_UART_Init(void);
+static void MX_TIM16_Init(void);
 /* USER CODE BEGIN PFP */
 static void FDCAN_Config(void){
 	FDCAN_FilterTypeDef sFilterConfig;
@@ -89,8 +115,8 @@ static void FDCAN_Config(void){
 	sFilterConfig.FilterIndex = 0;
 	sFilterConfig.FilterType = FDCAN_FILTER_MASK;
 	sFilterConfig.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
-	sFilterConfig.FilterID1 = 0x000;
-	sFilterConfig.FilterID2 = 0x000;
+	sFilterConfig.FilterID1 = 0x02000000;
+	sFilterConfig.FilterID2 = 0x1F000000;
 	if(HAL_FDCAN_ConfigFilter(&hfdcan1, &sFilterConfig) != HAL_OK){
 		Error_Handler();
 	}
@@ -137,32 +163,54 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart){
 	if(huart->Instance==USART1){
-		if(RxChar == '\r'){
-			RxBuffer[RxIndex]='\0';
-			CanTxFlag = true;
-			RxIndex = 0;
-		}else{
-			if(RxIndex < 31){
-				RxBuffer[RxIndex] = RxChar;
-				RxIndex++;
+		if(RxChar == 's'){//startのs
+			state = 1;
+			if (HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1) > 0) {
+				TxHeader.Identifier = 0x3<<24 | McuId<<8 | MotorId;
+				for(uint8_t i = 0; i<8; i++)CanTxData[i] = 0;
+				if (HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &TxHeader, CanTxData) == HAL_OK) {
+					//送信した時に行いたい処理
+					HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+				}
+			}
+		}else if(RxChar == 'e'){//endのe
+			state = 0;
+			Timer_ms=0;
+			if (HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1) > 0) {
+				TxHeader.Identifier = 0x4<<24 | McuId<<8 | MotorId;
+				for(uint8_t i = 0; i<8; i++)CanTxData[i] = 0;
+				if (HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &TxHeader, CanTxData) == HAL_OK) {
+					//送信した時に行いたい処理
+					HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+				}
 			}
 		}
 		HAL_UART_Receive_IT(&huart1, &RxChar,1);
 	}
 }
 
-uint32_t parseHex(char* str, int len){
-	uint32_t val = 0;
-	for(int i = 0;i<len;i++){
-		char c = str[i];
-		uint8_t v = 0;
-		if(c >= '0' && c<= '9') v = c - '0';//数字に変換
-		else if(c >= 'A' && c <= 'F') v = c - 'A' + 10;//大文字の16進数も10進数に変換
-		else if(c >= 'a' && c <= 'f') v = c - 'a' + 10;//小文字の16進数も10進数に変換
-		val = (val << 4) | v;
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim){
+	if(htim == &htim16){//10msごとに呼び出される
+		if(state){
+			CanTxFlag = true;
+			Timer_ms+=1000/Hz;//10msをプラス
+		}else{
+		}
 	}
-	return val;
 }
+
+//uint32_t parseHex(char* str, int len){
+//	uint32_t val = 0;
+//	for(int i = 0;i<len;i++){
+//		char c = str[i];
+//		uint8_t v = 0;
+//		if(c >= '0' && c<= '9') v = c - '0';//数字に変換
+//		else if(c >= 'A' && c <= 'F') v = c - 'A' + 10;//大文字の16進数も10進数に変換
+//		else if(c >= 'a' && c <= 'f') v = c - 'a' + 10;//小文字の16進数も10進数に変換
+//		val = (val << 4) | v;
+//	}
+//	return val;
+//}
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -204,57 +252,41 @@ int main(void)
   MX_SPI1_Init();
   MX_USART2_UART_Init();
   MX_USART1_UART_Init();
+  MX_TIM16_Init();
   /* USER CODE BEGIN 2 */
   FDCAN_Config();
   HAL_UART_Receive_IT(&huart1, &RxChar, 1);
+  HAL_TIM_Base_Start_IT(&htim16);
+
+  if (HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1) > 0) {
+	  TxHeader.Identifier = 0x3<<24 | McuId<<8 | MotorId;
+	  for(uint8_t i = 0; i<8; i++)CanTxData[i] = 0;
+	  if (HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &TxHeader, CanTxData) == HAL_OK) {
+		  //送信した時に行いたい処理
+		  HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+	  }
+  }
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-//	  HAL_UART_Transmit(&huart1, tx_buff, sizeof(tx_buff), 1000);
-//	  printf("aiueo\n");
-		// 1. Bus-Off状態（エラーで強制停止）になっていないかチェック
 	  if(CanRxFlag){
-		  char txBuffer[32];
-		  int index = 0;
-		  if(CanRxIde==FDCAN_STANDARD_ID){
-			  index += sprintf(&txBuffer[index], "t%03lX%lu", CanRxId, CanRxDlc);
-		  }else{
-			  index += sprintf(&txBuffer[index], "T%08lX%lu", CanRxId, CanRxDlc);
-		  }
-		  for(int i = 0;i<CanRxDlc;i++){
-			  index += sprintf(&txBuffer[index], "%02X", CanRxData[i]);
-		  }
-		  txBuffer[index++] = '\r';
-		  txBuffer[index] = '\0';
-
-		  HAL_UART_Transmit(&huart1, (uint8_t*)txBuffer, index, 100);
+		  uint8_t sendToPc[12] = {Timer_ms&0x000000ff, (Timer_ms&0x0000ff00)>>8, (Timer_ms&0x00ff0000)>>16, (Timer_ms&0xff000000)>>24, CanRxData[0], CanRxData[1], CanRxData[2], CanRxData[3], CanRxData[4], CanRxData[5], CanRxData[6], CanRxData[7]};
+		  HAL_UART_Transmit(&huart1, sendToPc , 12, 100);//64bit + 32bit = 96bit = 12byte
 		  CanRxFlag=false;
 	  }
 
 	  if(CanTxFlag){
-		  if(RxBuffer[0]=='t'){
-			  TxHeader.IdType = FDCAN_STANDARD_ID;
-			  TxHeader.Identifier = parseHex(&RxBuffer[1],3);
-			  TxHeader.DataLength = parseHex(&RxBuffer[4],1);
-			  for(int i = 0; i < TxHeader.DataLength;i++){
-				  CanTxData[i] = (uint8_t)parseHex(&RxBuffer[5 + (i * 2)], 2);
-			  }
-		  }else if(RxBuffer[0] == 'T'){
-			  TxHeader.IdType = FDCAN_EXTENDED_ID;
-			  TxHeader.Identifier = parseHex(&RxBuffer[1],8);
-			  TxHeader.DataLength = parseHex(&RxBuffer[9],1);
-			  for(int i = 0; i < TxHeader.DataLength;i++){
-				  CanTxData[i] = (uint8_t)parseHex(&RxBuffer[10 + (i * 2)], 2);
-			  }
-		  }
+		  TargetTorque = 2.0f*(sinf(2.0f*M_PI*Freq*Timer_ms*0.001f)+0.6f*sinf(2.0f*M_PI*3.4f*Freq*Timer_ms*0.001f)+0.3f*sinf(2.0f*M_PI*7.4f*Freq*Timer_ms*0.001f));
 		  if (HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan1) > 0) {
+			  int targetTorque_int = (int)((TargetTorque + 5.5) * 65535 / 11);
+			  TxHeader.Identifier = 0x1<<24 | targetTorque_int<<8 | MotorId;
+			  for(uint8_t i = 0; i<8; i++)CanTxData[i] = 0;
 			  if (HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &TxHeader, CanTxData) == HAL_OK) {
 				  //送信した時に行いたい処理
 				  HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
-				  for(uint8_t i = 0; i < 8; i++)CanTxData[i]++;
 			  }
 		  }
 		  CanTxFlag = false;
@@ -265,7 +297,7 @@ int main(void)
 		  HAL_FDCAN_Stop(&hfdcan1);
 		  HAL_FDCAN_Start(&hfdcan1);
 	  }
-	  HAL_Delay(1);
+//	  HAL_Delay(1);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -443,6 +475,38 @@ static void MX_SPI1_Init(void)
 }
 
 /**
+  * @brief TIM16 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM16_Init(void)
+{
+
+  /* USER CODE BEGIN TIM16_Init 0 */
+
+  /* USER CODE END TIM16_Init 0 */
+
+  /* USER CODE BEGIN TIM16_Init 1 */
+
+  /* USER CODE END TIM16_Init 1 */
+  htim16.Instance = TIM16;
+  htim16.Init.Prescaler = 12-1;
+  htim16.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim16.Init.Period = 1000-1;
+  htim16.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim16.Init.RepetitionCounter = 0;
+  htim16.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim16) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM16_Init 2 */
+
+  /* USER CODE END TIM16_Init 2 */
+
+}
+
+/**
   * @brief USART1 Initialization Function
   * @param None
   * @retval None
@@ -458,7 +522,7 @@ static void MX_USART1_UART_Init(void)
 
   /* USER CODE END USART1_Init 1 */
   huart1.Instance = USART1;
-  huart1.Init.BaudRate = 115200;
+  huart1.Init.BaudRate = 460800;
   huart1.Init.WordLength = UART_WORDLENGTH_8B;
   huart1.Init.StopBits = UART_STOPBITS_1;
   huart1.Init.Parity = UART_PARITY_NONE;
@@ -526,6 +590,7 @@ static void MX_USART2_UART_Init(void)
 
 }
 
+/* USER CODE BEGIN 4 */
 /**
   * @brief GPIO Initialization Function
   * @param None
@@ -556,9 +621,6 @@ static void MX_GPIO_Init(void)
 
   /* USER CODE END MX_GPIO_Init_2 */
 }
-
-/* USER CODE BEGIN 4 */
-
 /* USER CODE END 4 */
 
 /**
