@@ -9,6 +9,7 @@
         #log { background: #eee; padding: 10px; height: 300px; overflow-y: scroll; font-family: monospace; }
         button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
     <h2>MINICOM_RobstrideTester</h2>
@@ -20,17 +21,19 @@
     <button id="MotorOffBtn">🛑 Motor OFF</button>
 
     <div>
-        <button id="target_pos_downBtn2" style="padding: 0 2px;"><<</button><button id="target_pos_downBtn" style="padding: 0 2px;"><</button><button id="target_pos_zeroBtn" style="padding: 0 8px;">0</button><button id="target_pos_upBtn" style="padding: 0 2px;">></button><button id="target_pos_upBtn2" style="padding: 0 2px;">>></button>pos: <input id="target_pos" type="range" step="0.01" min="-12.57" max="12.57" value="0"/> <output id="target_pos_text">0</output> rad<br>
-        <button id="target_vel_downBtn2" style="padding: 0 2px;"><<</button><button id="target_vel_downBtn" style="padding: 0 2px;"><</button><button id="target_vel_zeroBtn" style="padding: 0 8px;">0</button><button id="target_vel_upBtn" style="padding: 0 2px;">></button><button id="target_vel_upBtn2" style="padding: 0 2px;">>></button>vel: <input id="target_vel" type="range" step="0.01" min="-157" max="157" value="0"/> <output id="target_vel_text">0</output> rad/s<br>
-        <button id="target_torq_downBtn2" style="padding: 0 2px;"><<</button><button id="target_torq_downBtn" style="padding: 0 2px;"><</button><button id="target_torq_zeroBtn" style="padding: 0 8px;">0</button><button id="target_torq_upBtn" style="padding: 0 2px;">></button><button id="target_torq_upBtn2" style="padding: 0 2px;">>></button>torq: <input id="target_torq" type="range" step="0.01" min="-5.5" max="5.5" value="0"/> <output id="target_torq_text">0</output> Nm<br>
-        <button id="target_kp_downBtn2" style="padding: 0 2px;"><<</button><button id="target_kp_downBtn" style="padding: 0 2px;"><</button><button id="target_kp_zeroBtn" style="padding: 0 8px;">0</button><button id="target_kp_upBtn" style="padding: 0 2px;">></button><button id="target_kp_upBtn2" style="padding: 0 2px;">>></button>kp: <input id="target_kp" type="range" step="0.01" min="0" max="500" value="0"/> <output id="target_kp_text">0</output><br>
-        <button id="target_kd_downBtn2" style="padding: 0 2px;"><<</button><button id="target_kd_downBtn" style="padding: 0 2px;"><</button><button id="target_kd_zeroBtn" style="padding: 0 8px;">0</button><button id="target_kd_upBtn" style="padding: 0 2px;">></button><button id="target_kd_upBtn2" style="padding: 0 2px;">>></button>kd: <input id="target_kd" type="range" step="0.01" min="0" max="100" value="0"/> <output id="target_kd_text">0</output><br>
+        <button id="target_pos_downBtn2" style="padding: 0 2px;"><<</button><button id="target_pos_downBtn" style="padding: 0 2px;"><</button><button id="target_pos_zeroBtn" style="padding: 0 8px;">0</button><button id="target_pos_upBtn" style="padding: 0 2px;">></button><button id="target_pos_upBtn2" style="padding: 0 2px;">>></button>pos: <input id="target_pos" type="range" step="0.01" min="-12.57" max="12.57" value="0"/><input id="target_pos_text" type="text" value="0" size="4"></input> rad<br>
+        <button id="target_vel_downBtn2" style="padding: 0 2px;"><<</button><button id="target_vel_downBtn" style="padding: 0 2px;"><</button><button id="target_vel_zeroBtn" style="padding: 0 8px;">0</button><button id="target_vel_upBtn" style="padding: 0 2px;">></button><button id="target_vel_upBtn2" style="padding: 0 2px;">>></button>vel: <input id="target_vel" type="range" step="0.01" min="-50" max="50" value="0"/><input id="target_vel_text" type="text" value="0" size="4"></input> rad/s<br>
+        <button id="target_torq_downBtn2" style="padding: 0 2px;"><<</button><button id="target_torq_downBtn" style="padding: 0 2px;"><</button><button id="target_torq_zeroBtn" style="padding: 0 8px;">0</button><button id="target_torq_upBtn" style="padding: 0 2px;">></button><button id="target_torq_upBtn2" style="padding: 0 2px;">>></button>torq: <input id="target_torq" type="range" step="0.01" min="-5.5" max="5.5" value="0"/><input id="target_torq_text" type="text" value="0" size="4"></input> Nm<br>
+        <button id="target_kp_downBtn2" style="padding: 0 2px;"><<</button><button id="target_kp_downBtn" style="padding: 0 2px;"><</button><button id="target_kp_zeroBtn" style="padding: 0 8px;">0</button><button id="target_kp_upBtn" style="padding: 0 2px;">></button><button id="target_kp_upBtn2" style="padding: 0 2px;">>></button>kp: <input id="target_kp" type="range" step="0.01" min="0" max="500" value="0"/><input id="target_kp_text" type="text" value="0" size="4"></input><br>
+        <button id="target_kd_downBtn2" style="padding: 0 2px;"><<</button><button id="target_kd_downBtn" style="padding: 0 2px;"><</button><button id="target_kd_zeroBtn" style="padding: 0 8px;">0</button><button id="target_kd_upBtn" style="padding: 0 2px;">></button><button id="target_kd_upBtn2" style="padding: 0 2px;">>></button>kd: <input id="target_kd" type="range" step="0.01" min="0" max="5" value="0"/><input id="target_kd_text" type="text" value="0" size="4"></intput><br>
         <button id="moveMotorBtn">Move Motor</button>
     </div>
 
     <div>
         <button id="setZeroPosBtn">Set Zero Pos</button>
-        <button id="checkVersionBtn">Check Version</button>
+        <button id="checkVersionBtn">Check Version</button><br>
+        <button id="StartReportingBtn">Start Reporting</button>
+        <button id="StopReportingBtn">Stop Reporting</button>
     </div>
 
     <div style="margin-top: 20px; padding:10px; background: #ddd;">
@@ -40,6 +43,19 @@
         Torq: <output id="motor_torq">0</output> Nm<br>
         Temp: <output id="motor_temp">0</output> °C<br>
         <!-- <p>COMポートから受信したCANデータがここに表示されます。</p> -->
+    </div>
+
+    <div style="margin-top: 20px; padding:10px; background: #ddd;">
+        <h3>Position (rad) - リアルタイムグラフ</h3>
+        <div style="matgin-bottom: 10px;">
+            <label><input type="radio" name="graphType" value="pos" checked> Position (rad)</label>
+            <label><input type="radio" name="graphType" value="vel" checked> Velocity (rad/s)</label>
+            <label><input type="radio" name="graphType" value="torq" checked> Torque (Nm)</label>
+            <label><input type="radio" name="graphType" value="temp" checked> Temp (℃)</label>
+        </div>
+        <div style="width: 100%; max-width: 800px;">
+            <canvas id="dataChart"></canvas>
+        </div>
     </div>
 
     <div style="margin-top: 20px; padding:10px; background: #ddd;">
@@ -105,6 +121,67 @@
         const moveMotorBtn = document.getElementById('moveMotorBtn');
         const checkVersionBtn = document.getElementById('checkVersionBtn');
         const setZeroPosBtn = document.getElementById('setZeroPosBtn');
+        const StartReportingBtn = document.getElementById('StartReportingBtn')
+        const StopReportingBtn = document.getElementById('StopReportingBtn')
+
+        const maxDataPoints = 100;//グラフに表示する最大データ数
+        const ctx = document.getElementById('dataChart').getContext('2d');
+        const dataChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Position (rad)',
+                    data: [],
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                animation: false,
+                scales: {
+                    x: {
+                        display: false
+                    },
+                    y: {
+                        min: -13,
+                        max: 13
+                    }
+                }
+            }
+        });
+
+        let currentGraphType= 'pos';
+        const graphRadios = document.querySelectorAll('input[name="graphType"]');
+        graphRadios.forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                currentGraphType = e.target.value;
+                dataChart.data.labels = [];
+                dataChart.data.datasets[0].data = [];
+                if(currentGraphType === 'pos'){
+                    dataChart.data.datasets[0].label = 'Position (rad)';
+                    dataChart.options.scales.y.min = -13;
+                    dataChart.options.scales.y.max = 13;
+                }else if(currentGraphType === 'vel'){
+                    dataChart.data.datasets[0].label = 'Velocity (rad/s)';
+                    dataChart.options.scales.y.min = -50;
+                    dataChart.options.scales.y.max = 50;
+                }else if(currentGraphType === 'torq'){                    
+                    dataChart.data.datasets[0].label = 'Torque (Nm)';
+                    dataChart.options.scales.y.min = -1;
+                    dataChart.options.scales.y.max = 1;
+                }else if(currentGraphType === 'temp'){                    
+                    dataChart.data.datasets[0].label = 'Temp (℃)';
+                    dataChart.options.scales.y.min = 0;
+                    dataChart.options.scales.y.max = 100;
+                }
+                dataChart.update();
+            });
+        });
 
         // Connectボタンが押されたときの処理
         connectBtn.addEventListener('click', async () => {
@@ -250,27 +327,35 @@
             const downBtn = document.getElementById(`target_${name}_downBtn`);
             const downBtn2 = document.getElementById(`target_${name}_downBtn2`);
             slider.addEventListener('input', (e) => {
-                text.textContent = e.target.value;
+                text.value = e.target.value;
             });
             zeroBtn.addEventListener('click', (e) => {
                 slider.value = 0;
-                text.textContent = 0;
+                text.value = 0;
             });
             upBtn.addEventListener('click', (e) => {
                 slider.value = parseFloat(slider.value) + 0.01;
-                text.textContent = slider.value;
+                text.value = slider.value;
             });
             upBtn2.addEventListener('click', (e) => {
                 slider.value = parseFloat(slider.value) + 0.1;
-                text.textContent = slider.value;
+                text.value = slider.value;
             });
             downBtn.addEventListener('click', (e) => {
                 slider.value = parseFloat(slider.value) - 0.01;
-                text.textContent = slider.value;
+                text.value = slider.value;
             });
             downBtn2.addEventListener('click', (e) => {
                 slider.value = parseFloat(slider.value) - 0.1;
-                text.textContent = slider.value;
+                text.value = slider.value;
+            });
+            text.addEventListener('change', (e) =>{
+                let val = parseFloat(text.value);
+                let min = parseFloat(slider.min);
+                let max = parseFloat(slider.max);
+                if(val < min)text.value = min;
+                if(val > max)text.value = max;
+                slider.value = val;
             });
         });
 
@@ -285,9 +370,21 @@
         });
 
         checkVersionBtn.addEventListener('click', async() => {
-            id = 0x4 << 24 | parseInt(document.getElementById('mcu_id').value, 16) << 8 | parseInt(document.getElementById('motor_id').value, 16);
+            id = 0x4<<24 | parseInt(document.getElementById('mcu_id').value, 16)<<8 | parseInt(document.getElementById('motor_id').value, 16);
             SimpleSend(false, id, [0x00, 0xC4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]); // 例: モーターOFFコマンドを送信
             logDiv.innerHTML += "<div>[Motor] バージョン確認コマンドを送信しました</div>";
+        });
+        
+        StartReportingBtn.addEventListener('click', async() =>{
+            id = 0x18<<24 | parseInt(document.getElementById('mcu_id').value, 16)<<8 | parseInt(document.getElementById('motor_id').value,16);
+            SimpleSend(false, id, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x01, 0x00]);
+            logDiv.innerHTML += "<div>[Motor] レポート開始</div>";
+        });
+        
+        StopReportingBtn.addEventListener('click', async() =>{
+            id = 0b00011000<<24 | parseInt(document.getElementById('mcu_id').value, 16)<<8 | parseInt(document.getElementById('motor_id').value,16);
+            SimpleSend(false, id, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x00, 0x00]);
+            logDiv.innerHTML += "<div>[Motor] レポート停止</div>";
         });
 
         /*関数*/
@@ -358,7 +455,7 @@
             const idLength = isStandard ? 3 : 8;
 
             const idStr = rawData.substring(1, 1 + idLength);
-            const command = idStr.substring(0, 2);
+            const command = parseInt(idStr.substring(0, 2),16);
             
             const dlcStr = rawData.substring(1 + idLength, 1 + idLength + 1);
             const dlc = parseInt(dlcStr, 16);
@@ -371,10 +468,14 @@
             const newLog = document.createElement("div");
             newLog.textContent = displayStr;
             logDiv.appendChild(newLog);
+            const MAX_LOG_LINES = 10;
+            while(logDiv.childNodes.length > MAX_LOG_LINES){
+                logDiv.removeChild(logDiv.firstChild);
+            }
 
             // 最新のデータが見えるように一番下へスクロール
             logDiv.scrollTop = logDiv.scrollHeight;
-            if(command == 2){
+            if(command == 2 || command == 0x18){
                 const id = idStr.substring(4, 6);
                 if(id == document.getElementById('motor_id').value.replace(/0x/gi, '').trim()){
                     const dataBytes = [];
@@ -382,10 +483,28 @@
                         const byteStr = dataStr.substring(i*2, i*2+2);
                         dataBytes.push(parseInt(byteStr, 16));
                     }
-                    document.getElementById('motor_pos').textContent = (dataBytes[0] << 8 | dataBytes[1])*8*Math.PI/65535 - 4*Math.PI;
-                    document.getElementById('motor_vel').textContent = (dataBytes[2] << 8 | dataBytes[3])*100/65535 - 50;
-                    document.getElementById('motor_torq').textContent = (dataBytes[4] << 8 | dataBytes[5])*11/65535 - 5.5; 
-                    document.getElementById('motor_temp').textContent = (dataBytes[6] << 8 | dataBytes[7])*0.1;
+                    const currentPos = (dataBytes[0] << 8 | dataBytes[1])*8*Math.PI/65535 - 4*Math.PI;
+                    const currentVel = (dataBytes[2] << 8 | dataBytes[3])*100/65535 - 50;
+                    const currentTorq = (dataBytes[4] << 8 | dataBytes[5])*11/65535 - 5.5; 
+                    const currentTemp = (dataBytes[6] << 8 | dataBytes[7])*0.1;
+                    document.getElementById('motor_pos').textContent = currentPos;
+                    document.getElementById('motor_vel').textContent = currentVel;
+                    document.getElementById('motor_torq').textContent = currentTorq;
+                    document.getElementById('motor_temp').textContent = currentTemp;
+
+                    let plotValue = 0;
+                    if(currentGraphType === 'pos')plotValue = currentPos;
+                    else if(currentGraphType === 'vel')plotValue = currentVel;
+                    else if(currentGraphType === 'torq')plotValue = currentTorq;
+                    else if(currentGraphType === 'temp')plotValue = currentTemp;
+
+                    dataChart.data.labels.push('');
+                    dataChart.data.datasets[0].data.push(plotValue);
+                    if(dataChart.data.labels.length > maxDataPoints){
+                        dataChart.data.labels.shift();
+                        dataChart.data.datasets[0].data.shift();
+                    }
+                    dataChart.update();
                 }
             }
         }
